@@ -7,3 +7,5 @@ A read-only copy of BoxRun's online library (the COMMUNITY shelf, THIS WEEK, the
 - Only public answers are copied: nothing per player, no counts, no writes. A copy can be up to an hour old.
 
 Source and tests: the BoxRun repo's `tools/mirror/` and `api/tests/test_mirror.py` (private).
+
+The copy refreshes every hour at minute 23 (UTC).
