@@ -1,0 +1,70 @@
+# The online library's read-only copy (BoxRun tools/mirror; deploy steps in the BoxRun repo's docs/BOXRUN-LIBRARY-COPY.md).
+# Goes in the public repo boxrungg/library as .github/workflows/library.yml, beside build_copy.py on its main branch.
+# Hourly it reads the library's answers from api.boxrun.gg and publishes them to GitHub Pages
+# (https://boxrungg.github.io/library/) as a Pages artifact: no commits, so nothing a later run replaces (a route taken
+# down, a board name) stays in the repo's history (review w1039 6). Pages' source is "GitHub Actions". A failed build
+# publishes nothing, so Pages keeps the last good copy. Run it by hand with force for a deliberate trim of the shelf.
+name: library copy
+on:
+  schedule:
+    - cron: "23 * * * *"          # off the hour, when GitHub's scheduler is less busy
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Publish a shelf under half the routes of the copy served now (a deliberate trim)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: library-copy
+  cancel-in-progress: false
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: write              # the keepalive below
+    steps:
+      # GitHub turns a public repo's schedule off after 60 days with no repository activity, and this workflow makes no
+      # commits: enabling it again through the API keeps it on (the gh-workflow-keepalive method). Only while it's
+      # active (review w1041 2: a run already going when someone disables it for a takedown mustn't switch it back on).
+      # It runs before the build and never fails the job, so a stretch of failed builds can't let the schedule lapse.
+      - name: Keep the schedule on
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          state="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/library.yml" --jq .state)"
+          if [ "$state" = "active" ]; then
+            gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/library.yml/enable"
+          else
+            echo "the workflow is $state: left as it is"
+          fi
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the copy
+        env:
+          FORCE: ${{ inputs.force && '--force' || '' }}
+        run: python3 build_copy.py --out "$RUNNER_TEMP/site" --previous https://boxrungg.github.io/library/manifest.json $FORCE
+      # kept one day (review w1041 3: a run's artifact can be downloaded by anyone signed in while it's kept, routes
+      # taken down since included)
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+          retention-days: 1
+  deploy:
+    needs: copy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
