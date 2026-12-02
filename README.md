@@ -8,4 +8,4 @@ A read-only copy of BoxRun's online library (the COMMUNITY shelf, THIS WEEK, the
 
 Source and tests: the BoxRun repo's `tools/mirror/` and `api/tests/test_mirror.py` (private).
 
-The copy refreshes every hour at minute 23 (UTC).
+The copy refreshes every hour at minute 17 (UTC).

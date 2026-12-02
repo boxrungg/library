@@ -7,7 +7,7 @@
 name: library copy
 on:
   schedule:
-    - cron: "23 * * * *"          # off the hour, when GitHub's scheduler is less busy
+    - cron: "17 * * * *"          # off the hour, when GitHub's scheduler is less busy
   workflow_dispatch:
     inputs:
       force:
